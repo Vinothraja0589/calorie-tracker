@@ -445,6 +445,13 @@
         <div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm space-y-3"><div class="flex justify-between items-center"><h2 class="font-bold">Daily History</h2><button onclick="exportTrendCSV()" class="text-xs font-bold text-iosBlue">Export CSV</button></div><div id="trendHistory" class="max-h-96 overflow-auto divide-y divide-slate-100 dark:divide-zinc-800"></div></div>
       </section>
 
+<section id="view-weight" class="hidden space-y-4">
+<div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm border border-slate-200/50 dark:border-zinc-800 space-y-3"><div class="flex justify-between items-center"><h2 class="font-bold">Log body weight</h2><select id="weightUnit" onchange="changeWeightUnit()" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 p-3 text-sm !w-auto"><option value="lb">lbs</option><option value="kg">kg</option></select></div>
+<form onsubmit="saveWeight(event)" class="space-y-3"><div class="grid grid-cols-2 gap-2"><label class="text-xs">Date<input id="weightDate" type="date" required class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 p-3 text-sm" onchange="fillWeightDate()"></label><label class="text-xs">Weight<input id="weightValue" type="number" min="0.1" step="any" required class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 p-3 text-sm"></label></div><button class="w-full bg-iosBlue text-white font-bold rounded-xl py-3">Save Weight</button></form>
+<form onsubmit="saveWeightGoal(event)" class="flex items-end gap-2"><label class="text-xs flex-1">Target weight (optional)<input id="weightGoal" type="number" min="0.1" step="any" class="w-full rounded-xl bg-slate-100 dark:bg-zinc-800 p-3 text-sm"></label><button class="text-iosBlue font-bold text-sm p-3">Save Goal</button></form></div>
+<div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm border border-slate-200/50 dark:border-zinc-800"><h2 class="font-bold mb-3">Weight progress</h2><div id="weightStats" class="grid grid-cols-2 gap-3"></div></div>
+<div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm border border-slate-200/50 dark:border-zinc-800 space-y-3"><h2 class="font-bold">Weight history</h2><div id="weightRanges" class="grid grid-cols-4 gap-1"><button onclick="setWeightRange(7)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">7 Days</button><button onclick="setWeightRange(30)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">30 Days</button><button onclick="setWeightRange(90)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">90 Days</button><button onclick="setWeightRange(365)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">1 Year</button></div><div id="weightChart"></div><p id="weightDetail" class="text-xs text-slate-500"></p></div>
+<div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm border border-slate-200/50 dark:border-zinc-800"><div class="flex justify-between"><h2 class="font-bold">Weight entries</h2><button onclick="exportWeightCSV()" class="text-xs font-bold text-iosBlue">Export CSV</button></div><div id="weightHistory" class="max-h-96 overflow-auto divide-y divide-slate-100 dark:divide-zinc-800"></div></div></section>
       <!-- ==================== VIEW 4: SETTINGS & DATA ==================== -->
       <section id="view-settings" class="hidden space-y-5 animate-fade-in">
 
@@ -561,7 +568,7 @@
 
     <!-- ==================== BOTTOM iOS TAB BAR ==================== -->
     <nav class="fixed bottom-0 left-0 right-0 max-w-md mx-auto z-30 bg-white/85 dark:bg-iosDarkCard/85 backdrop-blur-xl border-t border-slate-200/70 dark:border-zinc-800 safe-bottom px-2 pt-2">
-      <div class="grid grid-cols-4 gap-1">
+      <div class="grid grid-cols-5 gap-1">
         <button onclick="switchTab('today')" id="tab-today" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-iosBlue">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M12 6v6h4.5m4.5 0a9 9 0 11-18 0 9 9 0 0118 0z" />
@@ -583,6 +590,7 @@
           <span class="text-[10px] font-bold mt-0.5">Trends</span>
         </button>
 
+        <button onclick="switchTab('weight')" id="tab-weight" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 dark:text-zinc-500"><svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="M7 9a5 5 0 0 1 10 0M12 9l2-3"/></svg><span class="text-[10px] font-bold mt-0.5">Weight</span></button>
         <button onclick="switchTab('settings')" id="tab-settings" class="tab-btn flex flex-col items-center justify-center py-1.5 rounded-xl text-slate-400 dark:text-zinc-500">
           <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" d="M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.324.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.24-.438.613-.431.992a6.759 6.759 0 010 .255c-.007.378.138.75.43.99l1.005.828c.424.35.534.954.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.57 6.57 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.28c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.02-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.992a6.932 6.932 0 010-.255c.007-.378-.138-.75-.43-.99l-1.004-.828a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.087.22-.128.332-.183.582-.495.644-.869l.214-1.281z" />
@@ -753,8 +761,10 @@
         protein: 150,
         carbs: 200,
         fat: 65,
+        weightUnit: "lb", weightGoal: null,
         darkMode: false
       },
+      weights: {},
       logs: {},
       customFoods: {},
       favorites: [
@@ -811,6 +821,7 @@
         return {
           settings: { ...DEFAULT_STATE.settings, ...(parsed.settings || {}) },
           logs: parsed.logs || {},
+            weights: cleanWeights(parsed.weights),
           customFoods: parsed.customFoods || {},
           favorites: Array.isArray(parsed.favorites) ? parsed.favorites : DEFAULT_STATE.favorites
         };
@@ -1449,11 +1460,12 @@
     // Navigation Tabs
     function switchTab(tabName) {
       activeTab = tabName;
-      const views = ['today', 'favorites', 'trends', 'settings'];
+      const views = ['today', 'favorites', 'trends', 'weight', 'settings'];
       const titles = {
         today: 'Today',
         favorites: 'Favorites',
-        trends: '7-Day Trends',
+        trends: 'Trends',
+        weight: 'Weight',
         settings: 'Settings'
       };
 
@@ -1478,6 +1490,7 @@
       if (tabName === 'today') renderToday();
       if (tabName === 'favorites') renderFavoritesTab();
       if (tabName === 'trends') renderTrends();
+      if (tabName === 'weight') renderWeight();
       if (tabName === 'settings') populateSettingsForm();
     }
 
@@ -1927,6 +1940,7 @@
           appState = {
             settings: { ...DEFAULT_STATE.settings, ...imported.settings },
             logs: imported.logs || {},
+            weights: cleanWeights(imported.weights),
             customFoods: imported.customFoods || {},
             favorites: Array.isArray(imported.favorites) ? imported.favorites : []
           };
@@ -1941,6 +1955,36 @@
       reader.readAsText(file);
       event.target.value = '';
     }
+
+
+    function cleanWeights(obj) { return Object.fromEntries(Object.entries(obj || {}).filter(([d,v]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(Date.parse(d)) && new Date(d).toISOString().slice(0,10)===d && typeof v==='number' && Number.isFinite(v) && v>0)); }
+    let weightRange=365;
+    const weightEl=id=>document.getElementById(id);
+    function weightUnit(){return appState.settings.weightUnit==='kg'?'kg':'lb';}
+    function weightDisplay(kg){return kg*(weightUnit()==='lb'?2.20462262185:1);}
+    function weightKg(v){return Number(v)/(weightUnit()==='lb'?2.20462262185:1);}
+    function weightText(v){return Number.isFinite(v)?weightDisplay(v).toFixed(1)+' '+weightUnit():'—';}
+    function fillWeightDate(){const v=appState.weights[weightEl('weightDate').value];weightEl('weightValue').value=v?weightDisplay(v).toFixed(1):'';}
+    function changeWeightUnit(){appState.settings.weightUnit=weightEl('weightUnit').value;saveState();renderWeight();}
+    function saveWeight(e){e.preventDefault();const d=weightEl('weightDate').value,v=weightKg(weightEl('weightValue').value);if(!d||d>getTodayISO()||!Number.isFinite(v)||v<=0)return;appState.weights[d]=v;saveState();renderWeight();showToast('Weight saved');}
+    function saveWeightGoal(e){e.preventDefault();const raw=weightEl('weightGoal').value;const v=weightKg(raw);if(raw&&(!Number.isFinite(v)||v<=0))return;appState.settings.weightGoal=raw?v:null;saveState();renderWeight();}
+    function setWeightRange(n){weightRange=n;renderWeight();}
+    function weightRows(){const end=getTodayISO(),start=new Date(Date.parse(end)-(weightRange-1)*86400000).toISOString().slice(0,10);return Object.entries(appState.weights).filter(([d])=>d>=start&&d<=end).sort((a,b)=>a[0].localeCompare(b[0]));}
+    function editWeight(d){weightEl('weightDate').value=d;fillWeightDate();weightEl('weightValue').focus();weightEl('weightDate').scrollIntoView({block:'center'});}
+    function deleteWeight(d){if(confirm('Delete weight for '+d+'?')){delete appState.weights[d];saveState();renderWeight();}}
+    function renderWeight(){
+      const date=weightEl('weightDate');date.max=getTodayISO();if(!date.value)date.value=getTodayISO();weightEl('weightUnit').value=weightUnit();fillWeightDate();const goal=appState.settings.weightGoal;weightEl('weightGoal').value=typeof goal==='number'&&goal>0?weightDisplay(goal).toFixed(1):'';
+      const rows=weightRows(), first=rows[0]?.[1],last=rows.at(-1)?.[1],change=last-first;
+      weightEl('weightStats').innerHTML=[['Starting (period)',weightText(first)],['Latest (period)',weightText(last)],['Change (period)',Number.isFinite(change)?(change>0?'+':'')+weightText(change):'—'],['Target',weightText(goal)]].map(([k,v])=>`<div class="rounded-xl bg-slate-100 dark:bg-zinc-800 p-3"><div class="text-xs text-slate-500">${k}</div><div class="font-bold text-lg">${v}</div></div>`).join('');
+      document.querySelectorAll('#weightRanges button').forEach((b,i)=>{b.classList.toggle('text-iosBlue',[7,30,90,365][i]===weightRange);b.setAttribute('aria-pressed',[7,30,90,365][i]===weightRange);});
+      weightEl('weightDetail').textContent=rows.length+' entries in '+weightRange+' days';
+      const chart=weightEl('weightChart');if(!rows.length){chart.innerHTML='<p class="text-sm text-slate-500 py-8 text-center">No weight entries in this period.</p>';}else{
+      const vals=rows.map(r=>weightDisplay(r[1])),lo=Math.min(...vals)-1,hi=Math.max(...vals)+1,end=Date.parse(getTodayISO()),start=end-(weightRange-1)*86400000;
+      const pts=rows.map(([d,v])=>[48+(Date.parse(d)-start)/(end-start)*250,12+(hi-weightDisplay(v))/(hi-lo)*140]);
+      chart.innerHTML=`<svg viewBox="0 0 320 185" class="w-full" role="img" aria-label="Weight trend in ${weightUnit()}">${[0,.5,1].map(t=>`<line x1="48" x2="298" y1="${12+t*140}" y2="${12+t*140}" stroke="currentColor" opacity=".12"/><text x="2" y="${16+t*140}" fill="currentColor" font-size="10">${(hi-t*(hi-lo)).toFixed(1)}</text>`).join('')}<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#007AFF" stroke-width="2"/>${pts.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="${rows.length>90?1:2.5}" fill="#007AFF"/>`).join('')}<text x="48" y="176" font-size="10" fill="currentColor">${new Date(start).toISOString().slice(0,10)}</text><text x="298" y="176" text-anchor="end" font-size="10" fill="currentColor">${getTodayISO()}</text></svg>`;}
+      weightEl('weightHistory').innerHTML=[...rows].reverse().map(([d,v])=>`<div class="flex items-center justify-between py-3 text-xs"><span>${d}</span><b>${weightText(v)}</b><button class="text-iosBlue" onclick="editWeight('${d}')">Edit</button><button class="text-iosRed" onclick="deleteWeight('${d}')">Delete</button></div>`).join('');
+    }
+    function exportWeightCSV(){const csv=['Date,Weight ('+weightUnit()+')',...weightRows().map(([d,v])=>d+','+weightDisplay(v).toFixed(2))].join('\n');const url=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));const a=document.createElement('a');a.href=url;a.download='MacroPulse-weight.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);}
 
     function escapeHTML(str) {
       return String(str).replace(/[&<>"']/g, match => ({
