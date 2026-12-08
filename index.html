@@ -405,11 +405,19 @@
       <section id="view-trends" class="hidden space-y-4 animate-fade-in">
         <div class="bg-white dark:bg-iosDarkCard rounded-3xl p-5 shadow-sm border border-slate-200/50 dark:border-zinc-800">
           <div class="flex items-center justify-between mb-1">
-            <h2 class="font-bold text-base">7-Day Calorie History</h2>
-            <span class="text-xs font-semibold text-iosBlue bg-iosBlue/10 px-2.5 py-1 rounded-full">Last 7 Days</span>
+            <h2 class="font-bold text-base">Calorie History</h2>
+            <span id="trendRangeLabel" class="text-xs font-semibold text-iosBlue bg-iosBlue/10 px-2.5 py-1 rounded-full">Last 7 Days</span>
           </div>
           <p class="text-xs text-slate-500 dark:text-zinc-400 mb-6">Daily intake compared against your <span id="trendGoalLabel" class="font-semibold">2,000 kcal</span> target.</p>
 
+          <div class="grid grid-cols-4 gap-1 mb-3" id="trendRanges">
+            <button onclick="setTrendRange(7)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">7 Days</button>
+            <button onclick="setTrendRange(30)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">30 Days</button>
+            <button onclick="setTrendRange(90)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">90 Days</button>
+            <button onclick="setTrendRange(365)" class="rounded-xl bg-slate-100 dark:bg-zinc-800 py-2 text-xs font-bold">1 Year</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mb-3 text-xs"><label>From<input id="trendFrom" type="date" class="block w-full rounded-lg bg-slate-100 dark:bg-zinc-800 p-2" onchange="setCustomTrend()"></label><label>To<input id="trendTo" type="date" class="block w-full rounded-lg bg-slate-100 dark:bg-zinc-800 p-2" onchange="setCustomTrend()"></label></div>
+          <p id="trendDetail" class="text-xs text-slate-500 mb-2"></p>
           <!-- Bar Chart Canvas Container -->
           <div class="relative h-56 pt-6 pb-2 flex items-end justify-between gap-2 border-b border-slate-200 dark:border-zinc-800" id="trendChartBars">
             <!-- Target Line -->
@@ -426,16 +434,17 @@
         <!-- 7-Day Averages Card -->
         <div class="grid grid-cols-2 gap-3">
           <div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm border border-slate-200/50 dark:border-zinc-800">
-            <div class="text-xs font-medium text-slate-500 dark:text-zinc-400">7-Day Avg Calories</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-zinc-400">Avg Calories</div>
             <div class="text-2xl font-extrabold mt-1" id="avgCalories7Day">0</div>
             <div class="text-[11px] text-slate-400 mt-0.5">kcal / logged day</div>
           </div>
           <div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm border border-slate-200/50 dark:border-zinc-800">
-            <div class="text-xs font-medium text-slate-500 dark:text-zinc-400">7-Day Avg Protein</div>
+            <div class="text-xs font-medium text-slate-500 dark:text-zinc-400">Avg Protein</div>
             <div class="text-2xl font-extrabold text-iosBlue mt-1" id="avgProtein7Day">0g</div>
             <div class="text-[11px] text-slate-400 mt-0.5">grams / logged day</div>
           </div>
         </div>
+        <div class="bg-white dark:bg-iosDarkCard rounded-3xl p-4 shadow-sm space-y-3"><div class="flex justify-between items-center"><h2 class="font-bold">Daily History</h2><button onclick="exportTrendCSV()" class="text-xs font-bold text-iosBlue">Export CSV</button></div><div id="trendHistory" class="max-h-96 overflow-auto divide-y divide-slate-100 dark:divide-zinc-800"></div></div>
       </section>
 
       <!-- ==================== VIEW 4: SETTINGS & DATA ==================== -->
@@ -1745,64 +1754,46 @@
       showToast(`Duplicated ${original.name}`);
     }
 
+    let trendRange = 7, customTrend = false, trendDays = [];
+    function setTrendRange(n) { trendRange = n; customTrend = false; renderTrends(); }
+    function setCustomTrend() { customTrend = true; renderTrends(); }
     function renderTrends() {
-      const goalCal = Number(appState.settings.calories) || 2000;
-      document.getElementById('trendGoalLabel').textContent = `${goalCal.toLocaleString()} kcal`;
-
-      const days = [];
-      const today = new Date();
-      for (let i = 6; i >= 0; i--) {
-        const d = new Date(today);
-        d.setDate(today.getDate() - i);
-        const offset = d.getTimezoneOffset() * 60000;
-        const iso = new Date(d.getTime() - offset).toISOString().split('T')[0];
-        const label = d.toLocaleDateString('en-US', { weekday: 'short' });
+      const goal = Number(appState.settings.calories) || 2000;
+      const from = document.getElementById('trendFrom'), to = document.getElementById('trendTo');
+      if (!customTrend) {
+        to.value = getTodayISO();
+        const start = new Date(to.value + 'T12:00:00Z'); start.setUTCDate(start.getUTCDate() - trendRange + 1); from.value = start.toISOString().slice(0,10);
+      }
+      if (!from.value || !to.value || from.value > to.value) { showToast('Choose a valid date range'); return; }
+      const count = Math.round((Date.parse(to.value)-Date.parse(from.value))/86400000)+1;
+      if (count > 366) { showToast('Select up to 366 days'); return; }
+      document.getElementById('trendRangeLabel').textContent = customTrend ? 'Custom range' : `Last ${trendRange} Days`;
+      document.querySelectorAll('#trendRanges button').forEach((btn,i)=>{const active=!customTrend && [7,30,90,365][i]===trendRange; btn.classList.toggle('text-iosBlue',active); btn.setAttribute('aria-pressed',active);});
+      document.getElementById('trendGoalLabel').textContent = `${goal.toLocaleString()} kcal`;
+      trendDays = Array.from({length:count},(_,i)=>{
+        const iso = new Date(Date.parse(from.value)+i*86400000).toISOString().slice(0,10);
         const entries = appState.logs[iso] || [];
-        const calories = entries.reduce((sum, item) => sum + (Number(item.calories) || 0), 0);
-        const protein = entries.reduce((sum, item) => sum + (Number(item.protein) || 0), 0);
-        days.push({ iso, label, calories, protein, hasLogs: entries.length > 0 });
-      }
-
-      const maxVal = Math.max(goalCal * 1.25, ...days.map(d => d.calories), 500);
-      const goalPct = Math.min((goalCal / maxVal) * 100, 95);
-      document.getElementById('trendTargetLine').style.bottom = `${goalPct}%`;
-
-      const barsContainer = document.getElementById('trendChartBars');
-      const targetLineEl = document.getElementById('trendTargetLine');
-      barsContainer.innerHTML = '';
-      barsContainer.appendChild(targetLineEl);
-
-      days.forEach(day => {
-        const heightPct = day.calories > 0 ? Math.max((day.calories / maxVal) * 100, 4) : 2;
-        const isOver = day.calories > goalCal;
-        const barColor = day.calories === 0
-          ? 'bg-slate-200 dark:bg-zinc-800'
-          : isOver ? 'bg-iosRed' : 'bg-iosBlue';
-
-        const col = document.createElement('div');
-        col.className = 'flex-1 h-full flex flex-col justify-end items-center group';
-        col.innerHTML = `
-          <span class="text-[10px] font-bold mb-1 text-slate-600 dark:text-zinc-300">${day.calories > 0 ? Math.round(day.calories) : ''}</span>
-          <div class="w-full max-w-[32px] rounded-t-xl ${barColor} transition-all duration-500" style="height: ${heightPct}%"></div>
-        `;
-        barsContainer.appendChild(col);
+        const totals = Object.fromEntries(['calories','protein','carbs','fat'].map(k=>[k,entries.reduce((sum,e)=>sum+(Number(e[k])||0),0)]));
+        return {iso,...totals,hasLogs:entries.length>0};
       });
-
-      const labelsContainer = document.getElementById('trendChartLabels');
-      labelsContainer.innerHTML = days.map(d => `
-        <div class="flex-1 text-center ${d.iso === getTodayISO() ? 'text-iosBlue font-extrabold' : ''}">${d.label}</div>
-      `).join('');
-
-      const loggedDays = days.filter(d => d.hasLogs);
-      if (loggedDays.length === 0) {
-        document.getElementById('avgCalories7Day').textContent = '0';
-        document.getElementById('avgProtein7Day').textContent = '0g';
-      } else {
-        const avgCal = loggedDays.reduce((s, d) => s + d.calories, 0) / loggedDays.length;
-        const avgPro = loggedDays.reduce((s, d) => s + d.protein, 0) / loggedDays.length;
-        document.getElementById('avgCalories7Day').textContent = Math.round(avgCal).toLocaleString();
-        document.getElementById('avgProtein7Day').textContent = `${Math.round(avgPro)}g`;
-      }
+      const logged=trendDays.filter(d=>d.hasLogs);
+      const avg=(arr,k)=>arr.length?arr.reduce((s,d)=>s+d[k],0)/arr.length:0;
+      document.getElementById('avgCalories7Day').textContent=Math.round(avg(logged,'calories')).toLocaleString();
+      document.getElementById('avgProtein7Day').textContent=Math.round(avg(logged,'protein'))+'g';
+      const groupSize=count<=7?1:count<=31?7:count<=90?14:30;
+      const groups=[];
+      for(let i=0;i<count;i+=groupSize){const all=trendDays.slice(i,i+groupSize), used=all.filter(d=>d.hasLogs); groups.push({label:all[0].iso.slice(5),calories:avg(used,'calories'),hasLogs:used.length>0});}
+      document.getElementById('trendDetail').textContent=`${logged.length} of ${count} days logged • ${groupSize===1?'Daily':groupSize+'-day group'} averages (logged days only)`;
+      const max=Math.max(goal*1.25,...groups.map(g=>g.calories),500);
+      const bars=document.getElementById('trendChartBars'), line=document.getElementById('trendTargetLine');
+      bars.replaceChildren(line); line.style.bottom=`${goal/max*100}%`;
+      groups.forEach(g=>{const col=document.createElement('div');col.className='flex-1 h-full flex flex-col justify-end items-center min-w-0';col.title=g.hasLogs?Math.round(g.calories)+' kcal':'No logs';col.innerHTML=`<span class="text-[9px] font-bold">${g.hasLogs&&groups.length<=8?Math.round(g.calories):''}</span><div class="w-full max-w-[32px] rounded-t-lg ${!g.hasLogs?'bg-slate-200 dark:bg-zinc-800':g.calories>goal?'bg-iosRed':'bg-iosBlue'}" style="height:${Math.max(g.calories/max*100,1)}%"></div>`;bars.appendChild(col);});
+      document.getElementById('trendChartLabels').innerHTML=groups.map((g,i)=>`<div class="flex-1 text-center text-[9px]">${groups.length<=8||i%2===0?g.label:''}</div>`).join('');
+      document.getElementById('trendHistory').innerHTML=logged.length?[...logged].reverse().map(d=>`<button onclick="handleDatePick('${d.iso}');switchTab('today')" class="w-full text-left py-3 flex justify-between items-center"><span class="text-xs font-semibold">${d.iso}</span><span class="text-right text-xs"><b>${Math.round(d.calories)} kcal</b><br><span class="text-slate-500">P ${Math.round(d.protein)}g · C ${Math.round(d.carbs)}g · F ${Math.round(d.fat)}g</span></span></button>`).join(''):'<p class="text-xs text-slate-500 py-4">No food logs in this period.</p>';
+    }
+    function exportTrendCSV(){
+      const csv=['Date,Calories,Protein (g),Carbs (g),Fat (g)',...trendDays.filter(d=>d.hasLogs).map(d=>[d.iso,d.calories,d.protein,d.carbs,d.fat].join(','))].join('\n');
+      const url=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));const a=document.createElement('a');a.href=url;a.download='MacroPulse-history.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
     }
 
     function populateSettingsForm() {
