@@ -210,11 +210,9 @@
             </div>
 
             <div id="chatgptPasteBox" class="hidden space-y-2 pt-1">
-              <textarea id="chatgptResponseInput" rows="2" placeholder="Paste ChatGPT's calorie & macro response here (e.g., Chicken Rice Bowl - 540 kcal, 38g protein, 62g carbs, 14g fat)..."
+              <textarea id="chatgptResponseInput" oninput="previewChatGPTResponse()" rows="2" placeholder="Paste ChatGPT's calorie & macro response here (e.g., Chicken Rice Bowl - 540 kcal, 38g protein, 62g carbs, 14g fat)..."
                 class="w-full bg-white dark:bg-zinc-900 rounded-xl p-2.5 text-xs font-medium border border-slate-200 dark:border-zinc-700 focus:outline-none focus:ring-2 focus:ring-iosBlue"></textarea>
-              <button type="button" onclick="parseAndLogChatGPTResponse()" class="w-full bg-iosGreen text-white text-xs font-bold py-2 rounded-xl active:scale-95 transition">
-                Parse & Add to Log
-              </button>
+<form onsubmit="parseAndLogChatGPTResponse(event)" class="space-y-2"><div class="grid grid-cols-2 gap-2"><label class="text-xs font-semibold col-span-2">Name<input id="chatMacro_name" type="text" required  class="block w-full bg-white dark:bg-zinc-900 rounded-xl p-2 border border-slate-200 dark:border-zinc-700" /></label><label class="text-xs font-semibold ">Calories (kcal)<input id="chatMacro_calories" type="number" required min="0" step="any" class="block w-full bg-white dark:bg-zinc-900 rounded-xl p-2 border border-slate-200 dark:border-zinc-700" /></label><label class="text-xs font-semibold ">Protein (g)<input id="chatMacro_protein" type="number" required min="0" step="any" class="block w-full bg-white dark:bg-zinc-900 rounded-xl p-2 border border-slate-200 dark:border-zinc-700" /></label><label class="text-xs font-semibold ">Carbs (g)<input id="chatMacro_carbs" type="number" required min="0" step="any" class="block w-full bg-white dark:bg-zinc-900 rounded-xl p-2 border border-slate-200 dark:border-zinc-700" /></label><label class="text-xs font-semibold ">Fat (g)<input id="chatMacro_fat" type="number" required min="0" step="any" class="block w-full bg-white dark:bg-zinc-900 rounded-xl p-2 border border-slate-200 dark:border-zinc-700" /></label></div><p id="chatMacroStatus" class="text-xs text-slate-500" aria-live="polite"></p><button type="submit" class="w-full bg-iosGreen text-white text-xs font-bold py-2 rounded-xl">Add to Log</button></form>
             </div>
           </div>
 
@@ -258,7 +256,7 @@
           </form>
 
           <div class="flex items-center justify-between text-[11px] text-slate-400 dark:text-zinc-500 px-0.5">
-            <span>Tip: Dictate meals or upload a photo</span>
+            <button type="button" onclick="document.getElementById('photoChatGPTPanel').classList.remove('hidden'); document.getElementById('chatgptPasteBox').classList.remove('hidden');" class="font-semibold text-iosBlue">Paste ChatGPT Result</button>
             <button type="button" onclick="openAddModal()" class="font-semibold text-iosBlue hover:underline">Manual entry</button>
           </div>
         </div>
@@ -855,13 +853,14 @@
       document.getElementById('photoChatGPTPanel').classList.add('hidden');
       document.getElementById('chatgptPasteBox').classList.add('hidden');
       document.getElementById('chatgptResponseInput').value = '';
+      previewChatGPTResponse();
     }
 
     function buildChatGPTMealPrompt() {
       const notes = document.getElementById('nlFoodInput').value.trim();
-      if (!currentPhotoDataUrl) return `Estimate calories and macros for: ${notes}. Reply with Meal Name, Calories (kcal), Protein (g), Carbs (g), Fat (g).`;
+      if (!currentPhotoDataUrl) return `Estimate calories and macros for: ${notes}. Reply only with a JSON object containing name, calories, protein, carbs, fat. Use numeric totals in kcal and grams.`;
       const contextLine = notes ? ` Additional portion/ingredient details: ${notes}.` : '';
-      return `Estimate the total calories and macros (protein in grams, carbs in grams, fat in grams) for the meal in this photo.${contextLine} Reply clearly with: Meal Name, Calories (kcal), Protein (g), Carbs (g), Fat (g).`;
+      return `Estimate the total calories and macros (protein in grams, carbs in grams, fat in grams) for the meal in this photo.${contextLine} Reply only with a JSON object containing name, calories, protein, carbs, fat. Use numeric totals in kcal and grams.`;
     }
 
     async function copyPromptAndOpenChatGPT() {
@@ -881,54 +880,43 @@
       document.getElementById('chatgptPasteBox').classList.toggle('hidden');
     }
 
-    function parseAndLogChatGPTResponse() {
+    function previewChatGPTResponse() {
       const raw = document.getElementById('chatgptResponseInput').value.trim();
-      if (!raw) {
-        showToast('Paste ChatGPT response first');
-        return;
+      const text = raw.replace(/[*_`]/g, '').replace(/(\d),(?=\d{3}\b)/g, '$1');
+      const labels = {calories:'(?:calories?|kcal|energy)', protein:'protein', carbs:'(?:carbs?|carbohydrates?)', fat:'fat'};
+      let obj = {};
+      try { obj = JSON.parse(raw.replace(/^```(?:json)?\s*|\s*```$/gi, '')); } catch (_) {}
+      if (!obj || typeof obj !== 'object') obj = {};
+      let missing = [];
+      for (const [key,label] of Object.entries(labels)) {
+        const num = '(\\d+(?:\\.\\d+)?)';
+        const unit = key === 'calories' ? '(?:kcal|calories?)' : '(?:g|grams?)';
+        const matches = [...text.matchAll(new RegExp('\\b(?:total\\s+)?'+label+'\\s*(?:\\([^)]*\\))?\\s*[:|=–-]?\\s*[~≈]?\\s*'+num+'(?![\\d.]|\\s*[-–]\\s*\\d)', 'gi'))];
+        const reverse = [...text.matchAll(new RegExp('\\b'+num+'\\s*'+unit+(key==='calories'?'\\b':'\\s*'+label+'\\b'), 'gi'))];
+        const values = [...new Set((matches.length ? matches : reverse).map(m=>Number(m[1])))];
+        const j = obj[key];
+        const v = (typeof j==='number' || (typeof j==='string' && /^\d+(\.\d+)?$/.test(j))) ? Number(j) : values.length===1 ? values[0] : NaN;
+        document.getElementById('chatMacro_'+key).value = Number.isFinite(v) && v>=0 ? v : '';
+        if (!Number.isFinite(v) || v<0) missing.push(key);
       }
+      const name = obj.name || obj.mealName || text.match(/(?:meal|food)\s*name\s*[:|]\s*([^\n|]+)/i)?.[1] || document.getElementById('nlFoodInput').value.trim() || (text.match(/^([^\n]+?)\s+[-–—]\s+\d/)?.[1]) || 'Photo Meal (ChatGPT)';
+      document.getElementById('chatMacro_name').value = raw ? String(name).trim() : '';
+      document.getElementById('chatMacroStatus').textContent = !raw ? '' : missing.length ? 'Review and enter missing or ambiguous values: '+missing.join(', ') : 'Values extracted. Review before adding to log.';
+    }
 
-      const calMatch = raw.match(/(\d+(?:\.\d+)?)\s*(?:kcal|calories?|cal)\b/i)
-        || raw.match(/calories?\s*[:\-–]?\s*(\d+(?:\.\d+)?)/i);
-      const proMatch = raw.match(/protein\s*[:\-–]?\s*(\d+(?:\.\d+)?)\s*g?/i)
-        || raw.match(/(\d+(?:\.\d+)?)\s*g\s*protein/i);
-      const carbMatch = raw.match(/carb(?:s|ohydrate(?:s)?)?\s*[:\-–]?\s*(\d+(?:\.\d+)?)\s*g?/i)
-        || raw.match(/(\d+(?:\.\d+)?)\s*g\s*carb/i);
-      const fatMatch = raw.match(/fat\s*[:\-–]?\s*(\d+(?:\.\d+)?)\s*g?/i)
-        || raw.match(/(\d+(?:\.\d+)?)\s*g\s*fat/i);
-
-      const calories = calMatch ? Math.round(parseFloat(calMatch[1])) : 0;
-      const protein = proMatch ? Math.round(parseFloat(proMatch[1]) * 10) / 10 : 0;
-      const carbs = carbMatch ? Math.round(parseFloat(carbMatch[1]) * 10) / 10 : 0;
-      const fat = fatMatch ? Math.round(parseFloat(fatMatch[1]) * 10) / 10 : 0;
-
-      const typedName = document.getElementById('nlFoodInput').value.trim();
-      const firstLine = raw.split(/\n/)[0].replace(/[*#\-–:]/g, '').trim();
-      const mealName = typedName || (firstLine.length > 0 && firstLine.length <= 60 ? firstLine : 'Photo Meal (ChatGPT)');
-
-      if (!calories && !protein && !carbs && !fat) {
-        openAddModal(document.getElementById('quickMealSelect').value, false);
-        document.getElementById('foodNameInput').value = mealName;
-        showToast('Enter values manually');
-        return;
-      }
-
+    function parseAndLogChatGPTResponse(event) {
+      event.preventDefault();
+      const get = key => document.getElementById('chatMacro_'+key).value;
+      const mealName = get('name').trim();
+      if (!mealName) return;
       const meal = document.getElementById('quickMealSelect').value;
+      const calories = Number(get('calories'));
+      const protein = Number(get('protein'));
+      const carbs = Number(get('carbs'));
+      const fat = Number(get('fat'));
       if (!appState.logs[selectedDate]) appState.logs[selectedDate] = [];
-      appState.logs[selectedDate].push({
-        id: 'log-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
-        name: mealName,
-        meal,
-        calories,
-        protein,
-        carbs,
-        fat
-      });
-
-      saveState();
-      clearMealPhoto();
-      clearNlInput();
-      renderToday();
+      appState.logs[selectedDate].push({id:'log-'+Date.now()+'-'+Math.random().toString(36).slice(2,6), name:mealName, meal, calories, protein, carbs, fat});
+      saveState(); clearMealPhoto(); clearNlInput(); renderToday();
       showToast(`Logged ${mealName} (${calories} kcal)`);
     }
 
